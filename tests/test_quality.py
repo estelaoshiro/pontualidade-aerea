@@ -16,7 +16,7 @@ def test_cancelados_nao_tem_atraso():
 
 
 def test_datas_dentro_do_periodo():
-    assert valor("SELECT COUNT(*) FROM core.fato_voos WHERE data < DATE '2023-01-01' OR data > DATE '2025-12-31'") == 0
+    assert valor("SELECT COUNT(*) FROM core.fato_voos WHERE data < DATE '2024-01-01' OR data > DATE '2025-12-31'") == 0
 
 
 def test_atraso_em_faixa_plausivel():

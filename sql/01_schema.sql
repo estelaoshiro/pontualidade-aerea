@@ -64,7 +64,7 @@ SELECT
     CAST(EXTRACT(MONTH FROM d) AS INT) AS mes,
     CAST(EXTRACT(ISODOW FROM d) AS INT) - 1 AS dia_semana,
     TO_CHAR(d, 'YYYY-MM') AS ano_mes
-FROM generate_series(TIMESTAMP '2023-01-01', TIMESTAMP '2025-12-31', INTERVAL '1 day') AS t(d);
+FROM generate_series(TIMESTAMP '2024-01-01', TIMESTAMP '2025-12-31', INTERVAL '1 day') AS t(d);
 
 ALTER TABLE core.dim_calendario ADD PRIMARY KEY (data);
 

@@ -73,7 +73,7 @@ absurdo = df["atraso_min"].notna() & (
 )
 rem_abs = int(absurdo.sum())
 df = df[~absurdo].copy()
-df = df[(df["data"] >= pd.to_datetime("2023-01-01").date()) & (df["data"] <= pd.to_datetime("2025-12-31").date())].copy()
+df = df[(df["data"] >= pd.to_datetime("2024-01-01").date()) & (df["data"] <= pd.to_datetime("2025-12-31").date())].copy()
 
 df.to_parquet(OUT, index=False)
 print("Total bruto lido:", total_bruto)
