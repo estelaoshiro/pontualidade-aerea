@@ -1,6 +1,7 @@
 import unicodedata
 import pandas as pd
 from db import engine
+from pathlib import Path
 
 
 def norm(txt: str) -> str:
@@ -106,6 +107,38 @@ print("Linhas em stg.stg_voos:", len(df))
 for arq in ["sql/01_schema.sql", "sql/02_kpis.sql", "sql/04_benchmark.sql"]:
     executar(open(arq, encoding="utf-8").read())
     print("Executado:", arq)
+
+# 4.1) Enriquece core.dim_cia com nome_cia a partir de data/raw/cias_icao.csv
+csv_cias = Path("data/raw/cias_icao.csv")
+executar("ALTER TABLE core.dim_cia ADD COLUMN IF NOT EXISTS nome_cia TEXT;")
+
+if csv_cias.exists():
+    df_cias = pd.read_csv(csv_cias, dtype=str)
+    df_cias["cia"] = df_cias["cia"].fillna("").str.strip().str.upper()
+    df_cias["nome_cia"] = df_cias["nome_cia"].fillna("").str.strip()
+    df_cias = df_cias[df_cias["cia"] != ""].drop_duplicates(subset=["cia"])
+
+    df_cias[["cia", "nome_cia"]].to_sql(
+        "_tmp_cias_icao", engine, schema="core", if_exists="replace", index=False
+    )
+    executar(
+        """
+        UPDATE core.dim_cia d
+        SET nome_cia = COALESCE(NULLIF(TRIM(t.nome_cia), ''), d.cia)
+        FROM core._tmp_cias_icao t
+        WHERE d.cia = t.cia;
+
+        UPDATE core.dim_cia
+        SET nome_cia = cia
+        WHERE nome_cia IS NULL OR TRIM(nome_cia) = '';
+
+        DROP TABLE IF EXISTS core._tmp_cias_icao;
+        """
+    )
+    print("dim_cia enriquecida via data/raw/cias_icao.csv")
+else:
+    executar("UPDATE core.dim_cia SET nome_cia = cia WHERE nome_cia IS NULL;")
+    print("Aviso: data/raw/cias_icao.csv nao encontrado; usando codigo ICAO como fallback.")
 
 # 5) Exporta tabelas finais para o Power BI
 tabelas = [

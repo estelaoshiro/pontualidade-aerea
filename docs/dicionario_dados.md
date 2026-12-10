@@ -41,3 +41,17 @@
 | `Município` / `UF` | Localização do aeródromo |
 | `LATGEOPOINT` / `LONGEOPOINT` | Latitude e longitude em graus decimais |
 | `Situação` | Status cadastral (ex.: `Cadastrado`) |
+
+---
+
+## 3. Tabela Auxiliar de Companhias Aéreas (`data/raw/cias_icao.csv`)
+- **Fonte:** Tabela de referência auxiliar criada no projeto a partir dos códigos ICAO operantes na base VRA
+- **Separador:** `,` (vírgula)
+- **Codificação:** `utf-8`
+- **Uso no pipeline:** Enriquecimento de `core.dim_cia` (`src/02_build_warehouse.py`), com fallback para o próprio código `cia` quando não houver mapeamento
+
+### Colunas utilizadas
+| Coluna original | Descrição |
+| :--- | :--- |
+| `cia` | Chave de junção com `core.dim_cia` (código ICAO de 3 letras da companhia aérea) |
+| `nome_cia` | Nome comercial/operacional da companhia aérea |

@@ -17,7 +17,7 @@ Tabela fato no grão de **1 linha por voo programado** (`id_voo`).
 
 | Coluna | Tipo | Descrição / Regra de Cálculo |
 | :--- | :--- | :--- |
-| `id_voo` | `BIGINT` (PK) | Identificador único sequencial do registro na tabela fato. |
+| `id_voo` | `BIGINT` (PK) | Identificador técnico sequencial (`ROW_NUMBER()`) do registro na tabela fato; a deduplicação de linhas idênticas ocorre na ingestão. |
 | `data` | `DATE` | Data da partida prevista (`partida_prev`). |
 | `cia` | `TEXT` (FK) | Código ICAO da empresa aérea (`core.dim_cia`). |
 | `num_voo` | `TEXT` | Número do voo informado pela companhia. |
@@ -42,7 +42,7 @@ Tabela fato no grão de **1 linha por voo programado** (`id_voo`).
 
 ### Dimensões
 * **`core.dim_aeroporto` (`icao` PK):** `icao`, `nome_aeroporto`, `municipio`, `uf`, `latitude`, `longitude` (enriquecida via `AerodromosPublicos.csv`).
-* **`core.dim_cia` (`cia` PK):** `cia` (códigos ICAO únicos das companhias operantes na base).
+* **`core.dim_cia` (`cia` PK):** `cia`, `nome_cia` (enriquecida via `cias_icao.csv`, com fallback para o próprio código ICAO `cia` quando não mapeado).
 * **`core.dim_calendario` (`data` PK):** `data`, `ano`, `mes`, `dia_semana` (`0` = segunda a `6` = domingo) e `ano_mes` (`YYYY-MM`).
 
 ---
@@ -96,3 +96,4 @@ Classificação histórica de risco operacional por célula `aeroporto` + `dia_s
 | `voos_realizados` | Volume de voos realizados na célula. |
 | `taxa_atraso` | Proporção de voos realizados com atraso > 15 min (`1 - SUM(pontual_15) / SUM(realizado)`). |
 | `faixa_risco` | Quartil relativo da `taxa_atraso` na malha: `'baixo'`, `'medio'`, `'alto'` ou `'muito alto'`. |
+
