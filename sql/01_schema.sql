@@ -17,7 +17,6 @@ SELECT
     partida_real,
     atraso_min,
     cancelado,
-    justificativa,
     CASE WHEN cancelado = 0 AND atraso_min IS NOT NULL THEN 1 ELSE 0 END AS realizado,
     CASE WHEN cancelado = 0 AND atraso_min <= 15 THEN 1 ELSE 0 END AS pontual_15,
     CASE WHEN cancelado = 0 AND atraso_min <= 30 THEN 1 ELSE 0 END AS pontual_30,

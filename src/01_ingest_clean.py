@@ -23,7 +23,6 @@ RENAME = {
     "chegada_prevista": "chegada_prev",
     "chegada_real": "chegada_real",
     "situacao_voo": "situacao",
-    "codigo_justificativa": "justificativa",
 }
 
 arquivos = sorted(glob.glob(RAW))
@@ -50,9 +49,6 @@ for c in ["partida_prev", "partida_real", "chegada_prev", "chegada_real"]:
 
 df["situacao"] = df["situacao"].str.upper().str.strip()
 df["cancelado"] = df["situacao"].str.contains("CANCEL", na=False).astype(int)
-
-df["justificativa"] = df["justificativa"].str.strip()
-df.loc[df["justificativa"].isin(["", "N/A", "NA", "NONE", "NULL"]), "justificativa"] = pd.NA
 
 df["atraso_min"] = (df["partida_real"] - df["partida_prev"]).dt.total_seconds() / 60
 df.loc[df["cancelado"] == 1, "atraso_min"] = float("nan")

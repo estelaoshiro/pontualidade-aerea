@@ -7,6 +7,7 @@
   * Remoção de registros com `partida_prev`, `origem` ou `destino` nulos e duplicatas exatas.
   * Remoção de outliers extremos de atraso na partida fora do intervalo de `-180` a `1440` minutos (`-3h` a `+24h`).
   * Voos cancelados recebem `cancelado = 1` e `atraso_min = NULL` para não distorcer métricas de pontualidade ou tempo de atraso.
+  * Remoção de coluna 'justificativa' por estar 100% com valores nulos.
 
 ---
 
@@ -33,7 +34,6 @@ Tabela fato no grão de **1 linha por voo programado** (`id_voo`).
 | `partida_real` | `TIMESTAMP` | Data e hora reais de partida (`NULL` em voos cancelados). |
 | `atraso_min` | `NUMERIC(10,2)` | Diferença em minutos entre `partida_real` e `partida_prev` (`NULL` se cancelado). |
 | `cancelado` | `INT` | `1` se a situação do voo indica cancelamento (`CANCEL`); `0` caso contrário. |
-| `justificativa` | `TEXT` | Código de justificativa ANAC para atraso ou cancelamento (`NULL` quando ausente/inválido). |
 | `realizado` | `INT` | `1` quando `cancelado = 0` e `atraso_min IS NOT NULL`; `0` caso contrário. |
 | `pontual_15` | `INT` | `1` quando `cancelado = 0` e `atraso_min <= 15` (critério padrão OTP-15); `0` caso contrário. |
 | `pontual_30` | `INT` | `1` quando `cancelado = 0` e `atraso_min <= 30`; `0` caso contrário. |
@@ -62,13 +62,9 @@ Indicadores operacionais consolidados por aeródromo de origem (`aeroporto`) e f
 | `atraso_p90` | Percentil 90 de `atraso_min` (em minutos) — mede a severidade da cauda de atrasos. |
 | `atraso_desvio` | Desvio padrão de `atraso_min` (em minutos) — mede a variabilidade/previsibilidade operacional. |
 
-### `mart.pareto_justificativas`
-Distribuição de causas separada por tipo de ocorrência (`ATRASO` com `atraso_min > 15` vs. `CANCELAMENTO` com `cancelado = 1`).
-
 | Coluna | Descrição / Fórmula |
 | :--- | :--- |
 | `tipo` | Categoria da ocorrência: `'ATRASO'` ou `'CANCELAMENTO'`. |
-| `justificativa` | Código de justificativa ANAC (ou `'SEM JUSTIFICATIVA'` quando nulo). |
 | `qtd` | Contagem de ocorrências no tipo. |
 | `pct` | Participação percentual da justificativa dentro do respectivo `tipo`. |
 | `pct_acumulado` | Percentual acumulado ordenado de forma decrescente por `qtd` (curva ABC/Pareto). |

@@ -21,7 +21,6 @@
 | `Chegada Prevista` | `chegada_prevista` | `chegada_prev` | Data e hora previstas de chegada |
 | `Chegada Real` | `chegada_real` | `chegada_real` | Data e hora reais de chegada |
 | `Situação Voo` | `situacao_voo` | `situacao` | Status do voo (ex.: `REALIZADO`, `CANCELADO`) |
-| `Código Justificativa` | `codigo_justificativa` | `justificativa` | Código de atraso/cancelamento (`N/A` quando ausente) |
 
 ---
 

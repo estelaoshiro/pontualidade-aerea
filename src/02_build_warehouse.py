@@ -79,7 +79,6 @@ executar(
         chegada_prev TIMESTAMP,
         chegada_real TIMESTAMP,
         situacao TEXT,
-        justificativa TEXT,
         cancelado INT,
         atraso_min NUMERIC(10, 2),
         data DATE,
@@ -147,7 +146,6 @@ tabelas = [
     "core.dim_cia",
     "core.dim_calendario",
     "mart.kpi_aeroporto_hora",
-    "mart.pareto_justificativas",
     "mart.benchmark_aeroporto",
     "mart.segmento_risco",
 ]
