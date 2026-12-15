@@ -47,12 +47,14 @@ if faltando_aero:
         f"Colunas disponiveis: {list(aero.columns)}"
     )
 
+# 'Latitude' e 'Longitude' vêm em graus/minutos (texto); usamos LATGEOPOINT/LONGEOPOINT (decimais)
+aero = aero.drop(columns=["latitude", "longitude"], errors="ignore")
 aero = aero.rename(columns=mapa_aero)[
     ["icao", "nome", "municipio", "uf", "latitude", "longitude"]
 ]
 aero = aero.loc[:, ~aero.columns.duplicated()].copy()
 aero["icao"] = aero["icao"].str.strip().str.upper()
-aero = aero.dropna(subset=["icao"]).drop_duplicates(subset=["icao"])
+aero = aero[aero["icao"].notna() & (aero["icao"] != "")].drop_duplicates(subset=["icao"])
 aero.to_sql("stg_aerodromos", engine, schema="stg", if_exists="replace", index=False)
 print("Linhas em stg.stg_aerodromos:", len(aero))
 
@@ -103,7 +105,7 @@ finally:
 print("Linhas em stg.stg_voos:", len(df))
 
 # 4) Executa modelo em estrela, KPIs e benchmark
-for arq in ["sql/01_schema.sql", "sql/02_kpis.sql", "sql/04_benchmark.sql"]:
+for arq in ["sql/01_schema.sql", "sql/02_kpis.sql", "sql/04_benchmark.sql", "sql/05_modelo_pbi.sql"]:
     executar(open(arq, encoding="utf-8").read())
     print("Executado:", arq)
 
@@ -139,23 +141,5 @@ else:
     executar("UPDATE core.dim_cia SET nome_cia = cia WHERE nome_cia IS NULL;")
     print("Aviso: data/raw/cias_icao.csv nao encontrado; usando codigo ICAO como fallback.")
 
-# 5) Exporta tabelas finais para o Power BI
-tabelas = [
-    "core.fato_voos",
-    "core.dim_aeroporto",
-    "core.dim_cia",
-    "core.dim_calendario",
-    "mart.kpi_aeroporto_hora",
-    "mart.benchmark_aeroporto",
-    "mart.segmento_risco",
-]
-con = engine.raw_connection()
-try:
-    cur = con.cursor()
-    for t in tabelas:
-        nome_csv = t.split(".")[1]
-        with open(f"data/processed/{nome_csv}.csv", "w", encoding="utf-8") as f:
-            cur.copy_expert(f"COPY {t} TO STDOUT WITH CSV HEADER", f)
-finally:
-    con.close()
-print("CSVs exportados em data/processed/")
+# 5) A exportação para o Power BI é feita por src/exportar_dados_bi.py (valida e grava em data/bi)
+print("Warehouse pronto. Próximo passo: python src/exportar_dados_bi.py")

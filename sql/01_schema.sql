@@ -40,8 +40,11 @@ SELECT
     COALESCE(a.nome, i.icao) AS nome_aeroporto,
     a.municipio,
     a.uf,
-    a.latitude,
-    a.longitude
+    CASE WHEN TRIM(a.latitude) ~ '^-?[0-9]+([.,][0-9]+)?$'
+         THEN CAST(REPLACE(TRIM(a.latitude), ',', '.') AS DOUBLE PRECISION) END AS latitude,
+    CASE WHEN TRIM(a.longitude) ~ '^-?[0-9]+([.,][0-9]+)?$'
+         THEN CAST(REPLACE(TRIM(a.longitude), ',', '.') AS DOUBLE PRECISION) END AS longitude,
+    CASE WHEN a.icao IS NOT NULL THEN 1 ELSE 0 END AS tem_cadastro
 FROM icaos i
 LEFT JOIN stg.stg_aerodromos a ON a.icao = i.icao;
 
