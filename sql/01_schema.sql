@@ -4,8 +4,7 @@ SELECT
     ROW_NUMBER() OVER () AS id_voo,
     data,
     cia,
-    num_voo,
-    tipo_linha,
+    COALESCE(NULLIF(TRIM(UPPER(tipo_linha)), ''), 'ND') AS tipo_linha,
     origem,
     destino,
     rota,
@@ -15,18 +14,26 @@ SELECT
     ano,
     partida_prev,
     partida_real,
+    -- atraso_min é sempre calculado pela PARTIDA (partida_real - partida_prev)
     atraso_min,
     cancelado,
     CASE WHEN cancelado = 0 AND atraso_min IS NOT NULL THEN 1 ELSE 0 END AS realizado,
     CASE WHEN cancelado = 0 AND atraso_min <= 15 THEN 1 ELSE 0 END AS pontual_15,
     CASE WHEN cancelado = 0 AND atraso_min <= 30 THEN 1 ELSE 0 END AS pontual_30,
     CASE WHEN cancelado = 0 AND atraso_min > 60 THEN 1 ELSE 0 END AS atraso_longo,
-    COUNT(*) OVER (PARTITION BY origem, data, hora) AS voos_na_hora
-FROM stg.stg_voos;
+    COUNT(*) FILTER (WHERE tipo_linha IN ('N', 'I'))
+        OVER (PARTITION BY origem, data, hora) AS voos_na_hora
+FROM stg.stg_voos
+WHERE partida_prev IS NOT NULL
+  AND origem <> destino
+  AND (origem ~ '^S[BDIJNSW]' OR destino ~ '^S[BDIJNSW]')
+  AND partida_prev >= TIMESTAMP '2024-01-01 00:00:00'
+  AND partida_prev <  TIMESTAMP '2026-01-01 00:00:00';
 
 ALTER TABLE core.fato_voos ADD PRIMARY KEY (id_voo);
 CREATE INDEX idx_fato_origem_hora ON core.fato_voos (origem, hora);
 CREATE INDEX idx_fato_data ON core.fato_voos (data);
+CREATE INDEX idx_fato_tipo_linha ON core.fato_voos (tipo_linha);
 
 DROP TABLE IF EXISTS core.dim_aeroporto;
 CREATE TABLE core.dim_aeroporto AS

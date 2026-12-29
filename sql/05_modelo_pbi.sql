@@ -1,8 +1,11 @@
 -- sql/05_modelo_pbi.sql
--- Esquema em estrela final: 4 fatos (só contagens) + 4 dimensões compartilhadas
+-- Esquema em estrela final: 5 fatos (só contagens) + 4 dimensões compartilhadas
 -- (core.dim_aeroporto, core.dim_calendario e core.dim_cia, do 01_schema.sql, e core.dim_hora,
 -- criada aqui porque duas fatos usam a hora). Rótulos e ordem de dia da semana e faixas
 -- ficam DENTRO da fato_segmento; o dia da semana da fato_voos_hora vem de dim_calendario.
+--
+-- Todas as fatos incluem tipo_linha para filtros no Power BI (ex.: N = nacional).
+-- Todos os atrasos são calculados em relação à PARTIDA (partida_real - partida_prev).
 --
 -- Rode depois dos arquivos 01 a 04:   psql pontualidade -f sql/05_modelo_pbi.sql
 -- Depois exporte para o Power BI:      python src/exportar_dados_bi.py
@@ -16,12 +19,12 @@ DROP TABLE IF EXISTS core.dim_faixa_congestionamento;
 DROP TABLE IF EXISTS core.dim_faixa_risco;
 
 -- =====================================================================
--- FATO 1: dia × aeroporto de origem × companhia
+-- FATO 1: dia × aeroporto de origem × companhia × tipo de linha
 -- Serve ao eixo de tempo, à comparação entre companhias e aos KPIs de monitoramento.
 -- =====================================================================
 DROP TABLE IF EXISTS mart.fato_voos_dia;
 CREATE TABLE mart.fato_voos_dia AS
-SELECT data, origem AS aeroporto, cia,
+SELECT data, origem AS aeroporto, cia, tipo_linha,
        COUNT(*) AS voos_programados,
        SUM(realizado) AS voos_realizados,
        SUM(cancelado) AS voos_cancelados,
@@ -31,14 +34,14 @@ SELECT data, origem AS aeroporto, cia,
        SUM(atraso_min) AS minutos_atraso_total,
        SUM(CASE WHEN atraso_min > 15 THEN atraso_min END) AS minutos_atraso_15
 FROM core.fato_voos
-GROUP BY data, origem, cia;
+GROUP BY data, origem, cia, tipo_linha;
 
 -- =====================================================================
--- FATO 2: ano × origem × destino  (H1: concentração por rota)
+-- FATO 2: ano × origem × destino × tipo de linha  (H1: concentração por rota)
 -- =====================================================================
 DROP TABLE IF EXISTS mart.fato_rota;
 CREATE TABLE mart.fato_rota AS
-SELECT ano, origem, destino, rota,
+SELECT ano, origem, destino, rota, tipo_linha,
        COUNT(*) AS voos_programados,
        SUM(realizado) AS voos_realizados,
        SUM(realizado - pontual_15) AS voos_atrasados_15,
@@ -46,22 +49,23 @@ SELECT ano, origem, destino, rota,
        SUM(cancelado) AS voos_cancelados,
        SUM(CASE WHEN atraso_min > 15 THEN atraso_min END) AS minutos_atraso_15
 FROM core.fato_voos
-GROUP BY ano, origem, destino, rota;
+GROUP BY ano, origem, destino, rota, tipo_linha;
 
 -- =====================================================================
--- FATO 3: ano × aeroporto × dia da semana × hora × faixa de congestionamento
+-- FATO 3: ano × aeroporto × dia da semana × hora × faixa de congestionamento × tipo de linha
 -- Serve a H2 (congestionamento), H3 (concentração da cauda) e H4 (risco ex ante).
 -- O risco ex ante é decidido SÓ com o primeiro ano da base (ano-base) e carimbado
 -- nas linhas de todos os anos; o teste da H4 é feito nos anos seguintes.
 --
 -- Chaves usadas nos filtros e no DAX: hora (0 a 23), dia_semana (0 = segunda a 6 = domingo),
--- faixa_congestionamento (texto) e faixa_risco_ex_ante (1 a 4, nulo = sem histórico).
+-- tipo_linha (código do tipo de voo), faixa_congestionamento (texto) e
+-- faixa_risco_ex_ante (1 a 4, nulo = sem histórico).
 -- Colunas *_label e ordem_* servem para exibir e ordenar (Classificar por coluna).
 -- =====================================================================
 DROP TABLE IF EXISTS mart.fato_segmento;
 CREATE TABLE mart.fato_segmento AS
 WITH base AS (
-    SELECT ano, origem AS aeroporto, dia_semana, hora,
+    SELECT ano, origem AS aeroporto, dia_semana, hora, tipo_linha,
            CASE WHEN voos_na_hora <= 5  THEN '01_ate_5'
                 WHEN voos_na_hora <= 15 THEN '02_6_a_15'
                 WHEN voos_na_hora <= 30 THEN '03_16_a_30'
@@ -86,7 +90,7 @@ faixas AS (
     FROM risco_base
 ),
 agregado AS (
-    SELECT b.ano, b.aeroporto, b.dia_semana, b.hora, b.faixa_congestionamento,
+    SELECT b.ano, b.aeroporto, b.dia_semana, b.hora, b.tipo_linha, b.faixa_congestionamento,
            f.faixa_risco_ex_ante,
            COUNT(*) AS voos_programados,
            SUM(b.realizado) AS voos_realizados,
@@ -96,10 +100,10 @@ agregado AS (
            SUM(CASE WHEN b.atraso_min > 15 THEN b.atraso_min END) AS minutos_atraso_15
     FROM base b
     LEFT JOIN faixas f USING (aeroporto, dia_semana, hora)
-    GROUP BY b.ano, b.aeroporto, b.dia_semana, b.hora, b.faixa_congestionamento,
+    GROUP BY b.ano, b.aeroporto, b.dia_semana, b.hora, b.tipo_linha, b.faixa_congestionamento,
              f.faixa_risco_ex_ante
 )
-SELECT ano, aeroporto, dia_semana, hora, faixa_congestionamento, faixa_risco_ex_ante,
+SELECT ano, aeroporto, dia_semana, hora, tipo_linha, faixa_congestionamento, faixa_risco_ex_ante,
        -- hora
        LPAD(CAST(hora AS TEXT), 2, '0') || ':00' AS hora_label,
        CASE WHEN hora < 6 THEN 'Madrugada' WHEN hora < 12 THEN 'Manhã'
@@ -144,18 +148,34 @@ FROM generate_series(0, 23) AS t(h);
 ALTER TABLE core.dim_hora ADD PRIMARY KEY (hora);
 
 -- =====================================================================
--- FATO 4: data × aeroporto de origem × hora  (volume e horários de pico)
--- Uma linha por hora em que o aeroporto teve ao menos uma partida programada.
--- voos_programados = partidas programadas naquela hora (é o "voos_na_hora" da fato_voos).
+-- FATO 4: data × aeroporto de origem × hora × tipo de linha  (volume e horários de pico)
+-- Uma linha por hora/tipo_linha em que o aeroporto teve ao menos uma partida programada.
 -- O dia da semana vem de dim_calendario[data]; médias por dia usam os dias do calendário.
 -- =====================================================================
 DROP TABLE IF EXISTS mart.fato_voos_hora;
 CREATE TABLE mart.fato_voos_hora AS
-SELECT data, origem AS aeroporto, hora,
+SELECT data, origem AS aeroporto, hora, tipo_linha, voos_na_hora,
        COUNT(*) AS voos_programados,
        SUM(realizado) AS voos_realizados,
        SUM(cancelado) AS voos_cancelados,
        SUM(realizado - pontual_15) AS voos_atrasados_15,
        SUM(atraso_longo) AS voos_atraso_longo
 FROM core.fato_voos
-GROUP BY data, origem, hora;
+GROUP BY data, origem, hora, tipo_linha, voos_na_hora;
+
+-- =====================================================================
+-- FATO 5: ano × companhia × origem × destino × tipo de linha  (H3: comparar companhias nas MESMAS rotas)
+-- O controle por aeroporto usa a fato_voos_dia; esta tabela permite o controle por rota.
+-- =====================================================================
+DROP TABLE IF EXISTS mart.fato_cia_rota;
+CREATE TABLE mart.fato_cia_rota AS
+SELECT ano, cia, origem, destino, rota, tipo_linha,
+       COUNT(*) AS voos_programados,
+       SUM(realizado) AS voos_realizados,
+       SUM(cancelado) AS voos_cancelados,
+       SUM(realizado - pontual_15) AS voos_atrasados_15,
+       SUM(atraso_longo) AS voos_atraso_longo,
+       SUM(CASE WHEN atraso_min > 15 THEN atraso_min END) AS minutos_atraso_15
+FROM core.fato_voos
+WHERE cia IS NOT NULL
+GROUP BY ano, cia, origem, destino, rota, tipo_linha;

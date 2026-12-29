@@ -1,5 +1,5 @@
 """
-Exporta o esquema em estrela (3 fatos + dimensões) do PostgreSQL para o Power BI.
+Exporta o esquema em estrela (5 fatos + dimensões) do PostgreSQL para o Power BI.
 
 Uso, a partir da raiz do projeto:
     python src/exportar_dados_bi.py                      # CSV e Parquet em data/bi/
@@ -9,19 +9,20 @@ Uso, a partir da raiz do projeto:
 Pré-requisitos: warehouse montado (core.fato_voos etc.) e o modelo executado:
     psql pontualidade -f sql/05_modelo_pbi.sql
 
-Modelo: 4 fatos + 4 dimensões (aeroporto, calendário, companhia e hora). Os rótulos e a ordem
+Modelo: 5 fatos + 4 dimensões (aeroporto, calendário, companhia e hora). Os rótulos e a ordem
 de dia da semana e faixas ficam dentro de fato_segmento; o dia da semana da fato_voos_hora
-vem de dim_calendario.
+vem de dim_calendario. Todas as fatos trazem tipo_linha para filtros no Power BI.
 
 O script valida a integridade do modelo ANTES de gravar qualquer arquivo:
-chaves únicas, chaves das fatos existentes nas dimensões, rótulos sem ambiguidade e
+chaves únicas, chaves das fatos existentes nas dimensões, rótulos sem ambiguidade,
+regras de negócio (origem != destino, sem rotas INT->INT, datas 2024-2025) e
 totais iguais entre as fatos.
 """
 import argparse
 import getpass
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -37,6 +38,9 @@ OUTPUT_DIR = Path("data/bi")
 # Aeroportos brasileiros têm ICAO começando por SB, SD, SI, SJ, SN, SS ou SW.
 # Confira esta regra na documentação da ANAC/OACI antes de publicar.
 PADRAO_ICAO_BRASIL = r"^S[BDIJNSW]"
+
+DATA_MIN = date(2024, 1, 1)
+DATA_MAX = date(2025, 12, 31)
 
 DIAS = {0: ("Segunda-feira", "Seg", "Dia Útil"), 1: ("Terça-feira", "Ter", "Dia Útil"),
         2: ("Quarta-feira", "Qua", "Dia Útil"), 3: ("Quinta-feira", "Qui", "Dia Útil"),
@@ -60,6 +64,7 @@ FATOS = {
     "fato_segmento": "SELECT * FROM mart.fato_segmento",
     "fato_rota": "SELECT * FROM mart.fato_rota",
     "fato_voos_hora": "SELECT * FROM mart.fato_voos_hora",
+    "fato_cia_rota": "SELECT * FROM mart.fato_cia_rota",
 }
 # Tabelas do desenho anterior: só são exportadas com --legado
 LEGADO = {
@@ -72,7 +77,7 @@ LEGADO = {
 OBRIGATORIAS = [
     "core.fato_voos", "core.dim_aeroporto", "core.dim_calendario", "core.dim_cia",
     "core.dim_hora", "mart.fato_voos_dia", "mart.fato_segmento", "mart.fato_rota",
-    "mart.fato_voos_hora",
+    "mart.fato_voos_hora", "mart.fato_cia_rota",
 ]
 # (tabela, coluna) que precisam ser únicas, como chave primária
 CHAVES_UNICAS = [
@@ -91,6 +96,9 @@ LIGACOES = [
     ("fato_voos_hora", "data", "dim_calendario", "data", False),
     ("fato_voos_hora", "aeroporto", "dim_aeroporto", "icao", False),
     ("fato_voos_hora", "hora", "dim_hora", "hora", False),
+    ("fato_cia_rota", "cia", "dim_cia", "cia", False),
+    ("fato_cia_rota", "origem", "dim_aeroporto", "icao", False),
+    ("fato_cia_rota", "destino", "dim_aeroporto", "icao", False),
 ]
 
 
@@ -242,10 +250,27 @@ def validar(t, total_core):
     if programados != int(total_core):
         erros.append(f"fato_voos_dia soma {programados:,} voos, mas core.fato_voos tem {int(total_core):,}")
 
-    for fato in ["fato_segmento", "fato_rota", "fato_voos_hora"]:
+    for fato in ["fato_segmento", "fato_rota", "fato_voos_hora", "fato_cia_rota"]:
         invalidas = int((t[fato]["voos_atrasados_15"] > t[fato]["voos_realizados"]).sum())
         if invalidas:
             erros.append(f"{fato}: {invalidas} linhas com mais atrasados do que realizados")
+
+    # Regras de negócio: origem != destino, sem rotas INT->INT e período 2024-2025
+    escopo = t["dim_aeroporto"].drop_duplicates("icao").set_index("icao")["escopo_operacao"]
+    for fato_rota in ["fato_rota", "fato_cia_rota"]:
+        df_r = t[fato_rota]
+        iguais = int((df_r["origem"] == df_r["destino"]).sum())
+        if iguais:
+            erros.append(f"{fato_rota}: {iguais} linhas com origem igual ao destino")
+        ambos_int = int((df_r["origem"].map(escopo).eq("Internacional")
+                         & df_r["destino"].map(escopo).eq("Internacional")).sum())
+        if ambos_int:
+            erros.append(f"{fato_rota}: {ambos_int} linhas com origem E destino internacionais (INT->INT)")
+
+    for fato_data in ["fato_voos_dia", "fato_voos_hora"]:
+        fora_per = int(((t[fato_data]["data"] < DATA_MIN) | (t[fato_data]["data"] > DATA_MAX)).sum())
+        if fora_per:
+            erros.append(f"{fato_data}: {fora_per} linhas fora do período {DATA_MIN} a {DATA_MAX}")
 
     seg = t["fato_segmento"]
 
@@ -271,12 +296,11 @@ def validar(t, total_core):
     avisos.append(f"{sem_historico:.1f}% das linhas de fato_segmento estão sem faixa de risco "
                   "(segmentos sem histórico suficiente no ano-base): no Power BI aparecem como 'sem histórico'.")
 
-    escopo = t["dim_aeroporto"].drop_duplicates("icao").set_index("icao")["escopo_operacao"]
     rota = t["fato_rota"]
     fora = rota["origem"].map(escopo).eq("Internacional")
     pct_fora = 100 * rota.loc[fora, "voos_programados"].sum() / max(rota["voos_programados"].sum(), 1)
     avisos.append(f"{pct_fora:.1f}% dos voos programados saem de aeroportos fora do Brasil "
-                  "(escopo_operacao = Internacional): decida se entram em benchmark e rankings.")
+                  "(rotas INT->BR; INT->INT foram removidas na limpeza).")
 
     # todo aeródromo do cadastro (que é brasileiro) deveria casar com o padrão de prefixos
     dim = t["dim_aeroporto"]

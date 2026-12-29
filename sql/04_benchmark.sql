@@ -56,28 +56,3 @@ SELECT
 FROM padronizada p
 JOIN mediana m ON m.faixa_volume = p.faixa_volume
 ORDER BY p.faixa_volume, diferenca_pp;
-
--- LEGADO: substituída por mart.fato_segmento (05_modelo_pbi.sql); pode ser removida.
-DROP TABLE IF EXISTS mart.segmento_risco;
-CREATE TABLE mart.segmento_risco AS
-WITH base AS (
-    SELECT
-        origem AS aeroporto,
-        dia_semana,
-        hora,
-        COUNT(*) AS voos_realizados,
-        1 - SUM(pontual_15) * 1.0 / SUM(realizado) AS taxa_atraso
-    FROM core.fato_voos
-    WHERE realizado = 1
-    GROUP BY origem, dia_semana, hora
-    HAVING COUNT(*) >= 100
-)
-SELECT
-    *,
-    CASE NTILE(4) OVER (ORDER BY taxa_atraso)
-        WHEN 1 THEN 'baixo'
-        WHEN 2 THEN 'medio'
-        WHEN 3 THEN 'alto'
-        ELSE 'muito alto'
-    END AS faixa_risco
-FROM base;

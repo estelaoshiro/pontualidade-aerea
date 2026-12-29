@@ -58,7 +58,7 @@ aero = aero[aero["icao"].notna() & (aero["icao"] != "")].drop_duplicates(subset=
 aero.to_sql("stg_aerodromos", engine, schema="stg", if_exists="replace", index=False)
 print("Linhas em stg.stg_aerodromos:", len(aero))
 
-# 3) Carrega voos limpos em stg.stg_voos via COPY
+# 3) Carrega voos limpos em stg.stg_voos via COPY (sem num_voo)
 df = pd.read_parquet("data/processed/voos.parquet")
 for col_int in ["cancelado", "hora", "dia_semana", "mes", "ano"]:
     if col_int in df.columns:
@@ -72,7 +72,6 @@ executar(
     DROP TABLE IF EXISTS stg.stg_voos;
     CREATE TABLE stg.stg_voos (
         cia TEXT,
-        num_voo TEXT,
         tipo_linha TEXT,
         origem TEXT,
         destino TEXT,
@@ -104,8 +103,8 @@ finally:
     con.close()
 print("Linhas em stg.stg_voos:", len(df))
 
-# 4) Executa modelo em estrela, KPIs e benchmark
-for arq in ["sql/01_schema.sql", "sql/02_kpis.sql", "sql/04_benchmark.sql", "sql/05_modelo_pbi.sql"]:
+# 4) Executa modelo em estrela e benchmark
+for arq in ["sql/01_schema.sql", "sql/04_benchmark.sql", "sql/05_modelo_pbi.sql"]:
     executar(open(arq, encoding="utf-8").read())
     print("Executado:", arq)
 
