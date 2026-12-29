@@ -24,10 +24,9 @@ Três padrões estruturais seguem dominando a experiência do passageiro:
 | Voos cancelados | 29.987 (3,29%) | 15.586 (1,73%) | **45.573** (2,5% · −47,4% na taxa) |
 | Voos atrasados (> 15 min) | 155.090 (17,61%) | 141.246 (16,00%) | **296.336** (16,8% · −1,61 p.p.) |
 | Atraso médio geral (min) | 6,87 | 5,57 | −1,30 min |
+| Atraso médio entre atrasados (> 15 min) | — | — | **50 min** |
 | P90 de atraso (min) | 28,0 | 25,0 | −3,0 min |
-| Média mensal de voos realizados | — | — | **73,5 mil** (cálculo dinâmico por `ano_mes`) |
-
-*(Nota metodológica: a medida `OV - Atraso Medio (min)` no Power BI passou a somar `minutos_atraso_15` — exclusivamente voos atrasados `> 15 min` — em vez de `minutos_atraso_total`, corrigindo a subestimação anterior de `37 min`.)*
+| Média mensal de voos realizados | — | — | **73,5 mil** |
 
 ### Achados principais
 - **2024 concentrou os piores meses de cancelamento:** todos os cinco piores meses do biênio ocorreram em 2024, liderados por **out/2024 (4,04%)** e **mai/2024 (3,65%)**.
@@ -70,7 +69,7 @@ Três padrões estruturais seguem dominando a experiência do passageiro:
 
 **Resposta: Sim, sobretudo acima de 30 voos/h — e há um padrão horário compatível com propagação ao longo do dia.**
 
-Números reconciliados diretamente com `mart.fato_voos_hora` usando a coluna **`voos_na_hora`** (total de voos de passageiros `N` + `I` na mesma hora e aeroporto):
+Calculado a partir de `mart.fato_voos_hora`, com a coluna **`voos_na_hora`** (total de voos de passageiros `N` + `I` na mesma hora e aeroporto):
 
 | Grupo / Faixa (`voos_na_hora`) | Voos realizados | % do volume | Taxa de atraso > 15 min |
 | --- | ---: | ---: | ---: |
@@ -115,7 +114,7 @@ No modelo ajustado da página **H3** (40 companhias avaliadas): a amplitude brut
 | Prioridade | Ação / Hipótese a testar | Onde atuar | Como medir sucesso | Dono sugerido |
 | :---: | :--- | :--- | :--- | :--- |
 | **P1** | **Plano de contingência sazonal (nov–dez)** (aeronave reserva e reforço de solo) | `SBGR`, `SBSP`, `SBCF` e Top 3 | Reduzir picos de **24%–27%** em dezembro | Cias + Operadores aeroportuários |
-| **P1** | **Piloto controlado de folga em solo (*buffer*) à tarde** *(hipótese a testar)* | Quintas/sextas (16h–22h) nas rotas de maior frequência | Reduzir queda entre `08h` e `17h` (meta: −3 p.p. na taxa de atraso `17h–22h` vs. grupo controle) | Planejamento de malha |
+| **P1** | **Piloto controlado de folga em solo (*buffer*) à tarde** *(hipótese a testar)* | Quintas/sextas (16h–22h) nas rotas de maior frequência | Reduzir a piora entre `08h` e `17h` (meta: −3 p.p. na taxa de atraso `17h–22h` vs. grupo controle) | Planejamento de malha |
 | **P2** | **Gestão de capacidade acima de `30 voos/h`** | `SBGR` (+14,8 mil exc.) e `SBSP` (+3,9 mil exc.) | Reduzir taxa da faixa `>30 voos/h` abaixo de **22%** | ANAC + Operadores aeroportuários |
 | **P2** | **Diagnóstico específico de cancelamento e severidade** | `ACN` (17,1%), `ARG` (18,4%) e `PTB` (85,9 min) | Separar causas de interrupção crítica de atrasos curtos | Qualidade operacional das cias |
 | **P3** | **Monitoramento contínuo ajustado por `p.p.` e `N`/`I`** | Malha completa | Comparações sempre segregadas por escopo e com foco no tamanho do efeito | BI / Analytics |

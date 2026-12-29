@@ -2,7 +2,19 @@
 
 Projeto *end-to-end* de confiabilidade, concentração de atrasos e desempenho por companhia aérea na malha brasileira, construído sobre dados públicos do **Voo Regular Ativo (VRA) da ANAC**. O pipeline integra ingestão e limpeza em **Python**, data warehouse em **PostgreSQL** e painel executivo em **Power BI** (modelo estrela com 95 medidas DAX ativas e parâmetro `PastaDados`).
 
-> Leia a análise completa, respostas às hipóteses e plano de ação em [relatorio_final.md](relatorio_final.md).
+> Leia a análise completa, respostas às hipóteses e plano de ação em [relatorio_final.md](docs/relatorio_final.md).
+
+---
+
+## Painel
+
+![Visão geral](docs/imagens/overview.png)
+
+![H1: concentração](docs/imagens/h1.png)
+
+![H2: congestionamento](docs/imagens/h2.png)
+
+![H3: companhias](docs/imagens/h3.png)
 
 ---
 
@@ -38,7 +50,7 @@ No recorte principal de **passageiros** (`tipo_linha` = `N` ou `I`, **1.809.220 
 
 ---
 
-## Arquitetura e modelo Power BI (`relatorio.pbit`)
+## Arquitetura e modelo Power BI
 
 ```mermaid
 flowchart LR
@@ -77,25 +89,17 @@ flowchart LR
 
 ```text
 pontualidade-aerea/
-├── src/
-│   ├── db.py                      # Conexão PostgreSQL
-│   ├── 01_ingest_clean.py         # Ingestão, limpeza e imputação de tipo_linha
-│   ├── 02_build_warehouse.py      # Carga no PostgreSQL e execução dos 4 SQL
-│   └── exportar_dados_bi.py       # Exportação dos marts + validações
-├── sql/
-│   ├── 00_schemas.sql             # Criação dos schemas (stg, core, mart)
-│   ├── 01_schema.sql              # Fato, dimensões e voos_na_hora
-│   ├── 04_benchmark.sql           # Benchmark entre aeroportos
-│   └── 05_modelo_pbi.sql          # Modelo estrela do Power BI
-├── data/
-│   ├── raw/                       # Arquivos de entrada
-│   ├── processed/                 # Base tratada
-│   └── bi/                        # Tabelas lidas pelo Power BI
-├── dicionario_dados.md            # Dicionário das fontes brutas
-├── dicionario.md                  # Dicionário do warehouse e modelo BI
-├── relatorio_final.md             # Relatório executivo
-├── relatorio.pbit                 # Template Power BI
-├── relatorio_hipoteses_pontualidade_aerea.pdf
+├── src/                  # Ingestão, carga, conexão e exportação (Python)
+├── sql/                  # Schemas, modelo, benchmark e tabelas do Power BI
+├── powerbi/
+│   ├── relatorio.pbix    # Painel com os dados carregados
+│   ├── relatorio.pbit    # Template sem dados
+│   └── relatorio_hipoteses_pontualidade_aerea.pdf
+├── notebooks/            # Exploração e inspeção dos dados
+├── tests/                # Testes de qualidade da base
+├── docs/                 # Relatório executivo, dicionários e imagens
+├── data/raw/             # cias_icao.csv (os demais dados não são versionados)
+├── environment.yml       # Ambiente conda
 └── README.md
 ```
 
@@ -105,7 +109,7 @@ pontualidade-aerea/
 
 **Pré-requisitos:** Python 3, PostgreSQL em execução e Power BI Desktop.
 
-1. Baixe os arquivos mensais de 2024 e 2025 do [Voo Regular Ativo (VRA) da ANAC](https://www.gov.br/anac/pt-br/acesso-a-informacao/dados-abertos/areas-de-atuacao/voos-e-operacoes-aereas/voo-regular-ativo-vra/62-voo-regular-ativo-vra) para `data/raw/`, junto com `AerodromosPublicos.csv` e `cias_icao.csv`.
+1. Baixe os arquivos mensais de 2024 e 2025 do [Voo Regular Ativo (VRA) da ANAC](https://www.gov.br/anac/pt-br/acesso-a-informacao/dados-abertos/areas-de-atuacao/voos-e-operacoes-aereas/voo-regular-ativo-vra/62-voo-regular-ativo-vra) para `data/raw/`, junto com `AerodromosPublicos.csv` (o `cias_icao.csv` já está no repositório).
 2. Na raiz do projeto, instale as bibliotecas e crie o banco:
    ```bash
    pip install pandas sqlalchemy psycopg2-binary pyarrow
@@ -118,4 +122,7 @@ pontualidade-aerea/
    python src/02_build_warehouse.py
    python src/exportar_dados_bi.py
    ```
-4. Abra `relatorio.pbit` no Power BI Desktop e informe no parâmetro `PastaDados` o caminho da pasta `data/bi/`, com a barra no final.
+4. Abra `powerbi/relatorio.pbit` no Power BI Desktop e informe no parâmetro `PastaDados` o caminho da pasta `data/bi/`, com a barra no final.
+5. Para rodar os testes de qualidade, após montar o banco (requer `pytest`): `python -m pytest tests`
+
+Quem usa Power BI Desktop também pode abrir direto o `powerbi/relatorio.pbix`, sem rodar o pipeline.
