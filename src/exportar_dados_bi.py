@@ -3,7 +3,7 @@ Exporta o esquema em estrela (5 fatos + dimensões) do PostgreSQL para o Power B
 
 Uso, a partir da raiz do projeto:
     python src/exportar_dados_bi.py                      # CSV e Parquet em data/bi/
-    python src/exportar_dados_bi.py --formato parquet    # só Parquet (recomendado para o Power BI)
+    python src/exportar_dados_bi.py --formato parquet    # só Parquet (não gera o dim_cia.csv usado pelo .pbit)
     python src/exportar_dados_bi.py --legado             # inclui as marts antigas, se existirem
 
 Pré-requisitos: warehouse montado (core.fato_voos etc.) e o modelo executado:

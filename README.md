@@ -2,7 +2,7 @@
 
 Projeto *end-to-end* de confiabilidade, concentração de atrasos e desempenho por companhia aérea na malha brasileira, construído sobre dados públicos do **Voo Regular Ativo (VRA) da ANAC**. O pipeline integra ingestão e limpeza em **Python**, data warehouse em **PostgreSQL** e painel executivo em **Power BI** (modelo estrela com 95 medidas DAX ativas e parâmetro `PastaDados`).
 
-> Leia a análise completa, respostas às hipóteses e plano de ação em [relatorio\_final.md](https://www.google.com/search?q=relatorio_final.md).
+> Leia a análise completa, respostas às hipóteses e plano de ação em [relatorio_final.md](relatorio_final.md).
 
 ---
 

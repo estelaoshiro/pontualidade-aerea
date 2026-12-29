@@ -77,16 +77,16 @@ Tabela fato no grão de **1 linha por voo programado** (`id_voo`). Índices cria
 * **`_Measures`**: **95 medidas DAX ativas**.
 * **Relacionamentos:** **16 relacionamentos ativos**, cardinalidade `N:1`, filtro em direção única (`oneDirection`).
 
-### Principais medidas corrigidas na versão final
-* **`OV - Atraso Medio (min)`**: corrigida para usar `minutos_atraso_15` (apenas voos atrasados `> 15 min`), alinhando numerador e denominador (**50 min** no consolidado):
+### Principais medidas
+* **`OV - Atraso Medio (min)`**: usa `minutos_atraso_15` (apenas voos atrasados `> 15 min`), alinhando numerador e denominador (**50 min** no consolidado):
   ```dax
   DIVIDE ( SUM ( fato_voos_dia[minutos_atraso_15] ), [OV - Voos Atrasados (>15m)] )
   ```
-* **`OV - Voos Mes Media`**: corrigida para dividir pela contagem dinâmica de meses no contexto:
+* **`OV - Voos Mes Media`**: divide pela contagem dinâmica de meses no contexto:
   ```dax
   DIVIDE ( [OV - Voos Realizados], DISTINCTCOUNT ( dim_calendario[ano_mes] ) )
   ```
-* **Medidas da H2 por lotação horária (`voos_na_hora`):** `H2 - Voos Realizados (Faixa)`, `H2 - Voos Atrasados (Faixa)`, `H2 - Taxa Atraso Hora Tranquila (%)`, `H2 - Taxa Atraso Hora Congestionada (%)`, `H2 - % Voos em Horas Congestionadas` e `H2 - Taxa Atraso Geral (%)`, além do eixo X do gráfico `Taxa de Atraso pelo número de voos na mesma hora`, todos referenciando `fato_voos_hora[voos_na_hora]` (sem separar `N` e `I`).
+* **Medidas da H2 por lotação horária (`voos_na_hora`):** `H2 - Voos Realizados (Faixa)`, `H2 - Voos Atrasados (Faixa)`, `H2 - Taxa Atraso Hora Tranquila (%)`, `H2 - Taxa Atraso Hora Congestionada (%)`, `H2 - % Voos em Horas Congestionadas` e `H2 - Taxa Atraso Geral (%)`, além do eixo X do gráfico `Taxa de Atraso pelo número de voos na mesma hora`, todos referenciando `fato_voos_hora[voos_na_hora]` (a coluna já soma os voos `N` + `I` da mesma hora).
 
 ---
 
