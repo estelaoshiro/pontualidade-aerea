@@ -1,4 +1,7 @@
-data/
+data/*
+!data/raw/
+data/raw/*
+!data/raw/cias_icao.csv
 .env
 .DS_Store
 __pycache__/

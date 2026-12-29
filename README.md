@@ -92,7 +92,7 @@ pontualidade-aerea/
 ├── src/                  # Ingestão, carga, conexão e exportação (Python)
 ├── sql/                  # Schemas, modelo, benchmark e tabelas do Power BI
 ├── powerbi/
-│   ├── relatorio.pbix    # Painel com os dados carregados
+│   ├── relatorio_hipoteses_pontualidade_aerea.pbix    # Painel com os dados carregados
 │   ├── relatorio.pbit    # Template sem dados
 │   └── relatorio_hipoteses_pontualidade_aerea.pdf
 ├── notebooks/            # Exploração e inspeção dos dados
@@ -125,4 +125,4 @@ pontualidade-aerea/
 4. Abra `powerbi/relatorio.pbit` no Power BI Desktop e informe no parâmetro `PastaDados` o caminho da pasta `data/bi/`, com a barra no final.
 5. Para rodar os testes de qualidade, após montar o banco (requer `pytest`): `python -m pytest tests`
 
-Quem usa Power BI Desktop também pode abrir direto o `powerbi/relatorio.pbix`, sem rodar o pipeline.
+Quem usa Power BI Desktop também pode abrir direto o `powerbi/relatorio_hipoteses_pontualidade_aerea.pbix`, sem rodar o pipeline.
